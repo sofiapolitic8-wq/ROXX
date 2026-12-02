@@ -1,0 +1,29 @@
+name: Build XlVROX
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python -m pip install -r requirements.txt pyinstaller
+      - run: python tests/test_core.py
+      - name: Download adb + scrcpy-server
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory tools | Out-Null
+          Invoke-WebRequest https://dl.google.com/android/repository/platform-tools-latest-windows.zip -OutFile pt.zip
+          Expand-Archive pt.zip -DestinationPath pt
+          Copy-Item pt/platform-tools/* tools -Recurse
+          Invoke-WebRequest https://github.com/Genymobile/scrcpy/releases/download/v2.7/scrcpy-server-v2.7 -OutFile tools/scrcpy-server.jar
+      - run: pyinstaller --noconfirm --windowed --name XlVROX main.py
+      - run: Copy-Item tools dist/XlVROX/tools -Recurse
+        shell: pwsh
+      - run: choco install innosetup -y --no-progress
+      - run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss'
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with: { name: XlVROX_Setup, path: installer/*.exe }
